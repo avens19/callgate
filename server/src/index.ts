@@ -14,6 +14,11 @@ import { recoverPendingSyncOnBoot } from './sync/orchestrator';
 import { startScheduleWatcher } from './schedule/watcher';
 
 const app = express();
+// Caddy is the only hop in front of this container and appends the real
+// client address to X-Forwarded-For. Without this, req.ip is Caddy's Docker
+// bridge address and the /provisioning LAN-only CIDR check rejects the HT801.
+// Exactly one hop, so a client-supplied X-Forwarded-For is never trusted.
+app.set('trust proxy', 1);
 app.use(express.json());
 
 app.use('/api/numbers', numbersRouter);

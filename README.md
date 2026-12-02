@@ -52,11 +52,11 @@ real account/device. Do these in order:
    DID's default to reject-everything.
 4. **Confirm `getCDR` param/field names and timestamp timezone** with a
    known date range; adjust `server/src/voipms/cdr.ts` if needed.
-5. **Find the HT801's Dial Plan P-value**: HT801 web UI → Upgrade →
-   "Download Device XML Configuration" once before and once after manually
-   changing the FXS port's Dial Plan field by hand to a test value. Diff
-   the two XML files to find the exact tag, then set
-   `HT801_DIAL_PLAN_PVALUE` to it.
+5. ~~Find the HT801's Dial Plan P-value~~ - done: **P4200** (FXS Port 1
+   Dial Plan on the HT801 V2, taken from the firmware's web UI field map and
+   confirmed by reading it back via `/cgi-bin/api.values.get`). Config
+   Server Path is P237, Config Upgrade via is P212 (2 = HTTPS), DHCP option
+   override is P145.
 6. **Confirm resync vs. reboot behavior**: point the HT801's "Config Server
    Path" (its own web UI) at this app's `/provisioning/` endpoint, change
    the whitelist, and watch whether the device reboots and applies the new

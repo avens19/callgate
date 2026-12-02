@@ -26,7 +26,8 @@ export const config = {
     mac: required('HT801_MAC').toLowerCase(),
     adminUser: optional('HT801_ADMIN_USER', 'admin'),
     adminPassword: optional('HT801_ADMIN_PASSWORD', ''),
-    dialPlanPValue: required('HT801_DIAL_PLAN_PVALUE'),
+    // P4200 = FXS Port 1 Dial Plan (from the HT801 V2 firmware's own web UI field map).
+    dialPlanPValue: optional('HT801_DIAL_PLAN_PVALUE', 'P4200'),
     sipPort: Number(optional('HT801_SIP_PORT', '5060')),
     requiresExplicitReboot: optional('HT801_REQUIRES_EXPLICIT_REBOOT', 'false') === 'true',
   },

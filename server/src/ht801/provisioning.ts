@@ -2,11 +2,9 @@ import { config } from '../config';
 import { buildDialPlan } from './dialPlan';
 
 /**
- * Grandstream provisioning XML skeleton. The exact P-value tag for the FXS
- * Dial Plan field is unconfirmed (spike #4 in the project plan: diff two
- * "Download Device XML Configuration" exports from the device's own web UI,
- * before/after manually changing the Dial Plan field once). Everything else
- * in this file is just the envelope Grandstream devices expect.
+ * Grandstream provisioning XML. Only the FXS Port 1 Dial Plan (P4200 on the
+ * HT801 V2, read from the firmware's own web UI field map) is set; every other
+ * device setting is left as configured on the device.
  */
 export function buildProvisioningXml(allowedNumbers: string[]): string {
   const dialPlan = buildDialPlan(allowedNumbers);
