@@ -29,7 +29,9 @@ export const config = {
     // P4200 = FXS Port 1 Dial Plan (from the HT801 V2 firmware's own web UI field map).
     dialPlanPValue: optional('HT801_DIAL_PLAN_PVALUE', 'P4200'),
     sipPort: Number(optional('HT801_SIP_PORT', '5060')),
-    requiresExplicitReboot: optional('HT801_REQUIRES_EXPLICIT_REBOOT', 'false') === 'true',
+    // The HT801 V2 does not re-fetch config on a SIP NOTIFY resync (confirmed
+    // 2026-12-02), so rebooting it via its web API is the default.
+    requiresExplicitReboot: optional('HT801_REQUIRES_EXPLICIT_REBOOT', 'true') === 'true',
   },
 
   sync: {

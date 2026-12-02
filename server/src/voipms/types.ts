@@ -10,10 +10,11 @@ export interface VoipMsResponse {
 }
 
 export interface CallerIdFilteringEntry {
-  filtering?: string; // the filtering id/code, present when editing an existing entry
-  filter?: string; // the CallerID number / pattern being matched
-  routing?: string; // e.g. "account:<subaccount>" or "sys:hangup" - UNCONFIRMED syntax
-  description?: string;
+  filtering?: string; // entry id
+  callerid?: string; // the caller number matched
+  did?: string; // DID the rule applies to
+  routing?: string; // e.g. "account:575931_ht801"
+  note?: string;
   [key: string]: unknown;
 }
 

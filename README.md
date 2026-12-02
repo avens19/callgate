@@ -62,12 +62,14 @@ real account/device. Do these in order:
    confirmed by reading it back via `/cgi-bin/api.values.get`). Config
    Server Path is P237, Config Upgrade via is P212 (2 = HTTPS), DHCP option
    override is P145.
-6. **Confirm resync vs. reboot behavior**: point the HT801's "Config Server
-   Path" (its own web UI) at this app's `/provisioning/` endpoint, change
-   the whitelist, and watch whether the device reboots and applies the new
-   Dial Plan on its own. If not, `HT801_REQUIRES_EXPLICIT_REBOOT=true` and
-   `server/src/ht801/reboot.ts` needs a real implementation (capture the
-   exact web UI reboot request to replicate here).
+6. ~~Confirm resync vs. reboot behavior~~ - done: the HT801 V2 does **not**
+   re-fetch config on a SIP NOTIFY resync, but does on boot. callgate
+   reboots it through its web API (`server/src/ht801/reboot.ts`), only when
+   the outgoing number set actually changed.
+
+Steps 2 and 4 are done too: CallerID Filtering and getCDR shapes were
+confirmed against the live API on 2026-12-02 (see the comments in
+`server/src/voipms/callerIdFiltering.ts` and `server/src/voipms/cdr.ts`).
 
 ## Rollout plan (avoid locking the kids out or breaking routing)
 

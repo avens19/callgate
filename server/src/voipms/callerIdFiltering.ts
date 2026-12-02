@@ -2,21 +2,23 @@ import { config } from '../config';
 import { request, VoipMsApiError } from './client';
 import type { CallerIdFilteringEntry, VoipMsResponse } from './types';
 
-// "account:<id>" matches the routing syntax getDIDsInfo returns for the DID
-// itself (e.g. "account:575931"). The filter entry field names are still
-// unconfirmed: round-trip a test entry before relying on this (README step 2).
+// Shapes confirmed by round-tripping a test entry on 2026-12-02:
+//   setCallerIDFiltering callerid, did, routing ("account:<subaccount>"),
+//     failover_unreachable/busy/noanswer ("none:"), note -> { filtering: <id> }
+//   getCallerIDFiltering -> { filtering: [{ filtering, callerid, did,
+//     routing, failover_*, note }] }, or status "no_filter" when empty.
 function routingTargetForSubaccount(): string {
   return `account:${config.voipms.subaccount}`;
 }
 
 interface ListResponse extends VoipMsResponse {
-  callerid_filtering?: CallerIdFilteringEntry[];
+  filtering?: CallerIdFilteringEntry[];
 }
 
 export async function listFilters(): Promise<CallerIdFilteringEntry[]> {
   try {
     const res = await request<ListResponse>('getCallerIDFiltering');
-    return res.callerid_filtering ?? [];
+    return res.filtering ?? [];
   } catch (err) {
     // voip.ms answers "no_filter" rather than an empty success when the
     // account has no CallerID Filtering entries at all.
@@ -38,30 +40,36 @@ export interface SyncResult {
  */
 export async function syncFilters(desiredNumbers: string[]): Promise<SyncResult> {
   const existing = await listFilters();
-  const existingForUs = existing.filter((e) => e.routing === routingTargetForSubaccount());
-  const existingNumbers = new Set(existingForUs.map((e) => e.filter).filter(Boolean) as string[]);
+  const existingForUs = existing.filter(
+    (e) => e.routing === routingTargetForSubaccount() && e.did === config.voipms.did
+  );
+  const existingNumbers = new Set(existingForUs.map((e) => e.callerid).filter(Boolean) as string[]);
   const desired = new Set(desiredNumbers);
 
   const toAdd = desiredNumbers.filter((n) => !existingNumbers.has(n));
-  const toRemove = existingForUs.filter((e) => e.filter && !desired.has(e.filter));
+  const toRemove = existingForUs.filter((e) => e.callerid && !desired.has(e.callerid));
 
   const result: SyncResult = { added: [], removed: [], failed: [] };
 
   for (const entry of toRemove) {
     try {
       await request('delCallerIDFiltering', { filtering: String(entry.filtering) });
-      result.removed.push(entry.filter!);
+      result.removed.push(entry.callerid!);
     } catch (err) {
-      result.failed.push({ number: entry.filter!, error: (err as Error).message });
+      result.failed.push({ number: entry.callerid!, error: (err as Error).message });
     }
   }
 
   for (const number of toAdd) {
     try {
       await request('setCallerIDFiltering', {
-        filter: number,
+        callerid: number,
+        did: config.voipms.did,
         routing: routingTargetForSubaccount(),
-        description: 'callgate whitelist',
+        failover_unreachable: 'none:',
+        failover_busy: 'none:',
+        failover_noanswer: 'none:',
+        note: 'callgate whitelist',
       });
       result.added.push(number);
     } catch (err) {
