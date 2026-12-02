@@ -1,10 +1,10 @@
 import { config } from '../config';
-import { request } from './client';
+import { request, VoipMsApiError } from './client';
 import type { CallerIdFilteringEntry, VoipMsResponse } from './types';
 
-// Routing target syntax is unconfirmed against the live API (spike #1/#2 in
-// the project plan). "account:<subaccount>" is the best-effort guess from
-// public docs; confirm by round-tripping a test entry before relying on this.
+// "account:<id>" matches the routing syntax getDIDsInfo returns for the DID
+// itself (e.g. "account:575931"). The filter entry field names are still
+// unconfirmed: round-trip a test entry before relying on this (README step 2).
 function routingTargetForSubaccount(): string {
   return `account:${config.voipms.subaccount}`;
 }
@@ -14,8 +14,15 @@ interface ListResponse extends VoipMsResponse {
 }
 
 export async function listFilters(): Promise<CallerIdFilteringEntry[]> {
-  const res = await request<ListResponse>('getCallerIDFiltering');
-  return res.callerid_filtering ?? [];
+  try {
+    const res = await request<ListResponse>('getCallerIDFiltering');
+    return res.callerid_filtering ?? [];
+  } catch (err) {
+    // voip.ms answers "no_filter" rather than an empty success when the
+    // account has no CallerID Filtering entries at all.
+    if (err instanceof VoipMsApiError && err.status === 'no_filter') return [];
+    throw err;
+  }
 }
 
 export interface SyncResult {
