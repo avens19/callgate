@@ -1,9 +1,9 @@
 /**
  * North American numbers can be written with or without the leading 1
  * (4035551234 vs 14035551234). callgate stores one canonical form (10
- * digits) and matches both forms wherever a number is compared: the HT801
- * dial plan (outgoing), voip.ms CallerID Filtering (incoming) and the call
- * log's "Allowed?" check.
+ * digits). The HT801 dial plan (outgoing) accepts both forms; voip.ms
+ * normalizes incoming caller ID to 10 digits itself, so its CallerID
+ * Filtering rules and the call log use the canonical form only.
  */
 
 export function digitsOnly(raw: string): string {

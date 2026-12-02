@@ -10,7 +10,7 @@ import { sendResyncNotify } from '../ht801/resync';
 import { triggerReboot } from '../ht801/reboot';
 import { nextRetryDelayMs } from './backoff';
 import { buildDialPlan } from '../ht801/dialPlan';
-import { numberVariants } from '../lib/phoneNumber';
+import { canonicalNumber } from '../lib/phoneNumber';
 
 /**
  * Background reconciler. The local database is the source of truth; this
@@ -110,9 +110,11 @@ async function reconcileOnce(): Promise<void> {
 
   let voipmsError: string | null = null;
   try {
-    // Callers can present with or without the leading 1; allow both.
-    const incomingVariants = [...new Set(effectiveIncoming.flatMap(numberVariants))];
-    const result = await callerIdFiltering.syncFilters(incomingVariants);
+    // voip.ms normalizes North American caller ID to 10 digits (NPANXXXXXX)
+    // before matching filters, so one canonical rule per number covers
+    // callers presenting with or without the leading 1.
+    const incomingNumbers = [...new Set(effectiveIncoming.map(canonicalNumber))];
+    const result = await callerIdFiltering.syncFilters(incomingNumbers);
     if (result.failed.length > 0) {
       throw new Error(result.failed.map((f) => `${f.number}: ${f.error}`).join('; '));
     }
