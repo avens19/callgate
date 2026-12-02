@@ -2,6 +2,7 @@ import { Router } from 'express';
 import * as allowedNumbers from '../db/allowedNumbers.repo';
 import { requestSync, syncImmediately } from '../sync/orchestrator';
 import { EMERGENCY_NUMBER } from '../ht801/dialPlan';
+import { canonicalNumber } from '../lib/phoneNumber';
 
 export const numbersRouter = Router();
 
@@ -11,7 +12,7 @@ function normalizeNumber(raw: unknown): string {
   if (digits.length < 7 || digits.length > 15) {
     throw new Error('number must be 7-15 digits');
   }
-  return digits;
+  return canonicalNumber(digits);
 }
 
 numbersRouter.get('/', (_req, res) => {

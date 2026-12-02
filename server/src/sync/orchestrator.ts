@@ -9,6 +9,8 @@ import { hashNumbers } from '../lib/hashNumbers';
 import { sendResyncNotify } from '../ht801/resync';
 import { triggerReboot } from '../ht801/reboot';
 import { nextRetryDelayMs } from './backoff';
+import { buildDialPlan } from '../ht801/dialPlan';
+import { numberVariants } from '../lib/phoneNumber';
 
 /**
  * Background reconciler. The local database is the source of truth; this
@@ -94,7 +96,9 @@ async function reconcileOnce(): Promise<void> {
   // dial plan restarts the phone line.
   let ht801Error: string | null = null;
   try {
-    const newHash = hashNumbers(effectiveOutgoing);
+    // Hash the dial plan itself, so a change in how numbers are rendered
+    // (not just which numbers) also gets pushed to the device.
+    const newHash = hashNumbers([buildDialPlan(effectiveOutgoing)]);
     if (newHash !== syncState.get().last_applied_numbers_hash) {
       await sendResyncNotify();
       await triggerReboot();
@@ -106,7 +110,9 @@ async function reconcileOnce(): Promise<void> {
 
   let voipmsError: string | null = null;
   try {
-    const result = await callerIdFiltering.syncFilters(effectiveIncoming);
+    // Callers can present with or without the leading 1; allow both.
+    const incomingVariants = [...new Set(effectiveIncoming.flatMap(numberVariants))];
+    const result = await callerIdFiltering.syncFilters(incomingVariants);
     if (result.failed.length > 0) {
       throw new Error(result.failed.map((f) => `${f.number}: ${f.error}`).join('; '));
     }

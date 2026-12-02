@@ -4,6 +4,7 @@ import * as callLog from '../db/callLog.repo';
 import * as syncState from '../db/syncState.repo';
 import * as allowedNumbers from '../db/allowedNumbers.repo';
 import { EMERGENCY_NUMBER } from '../ht801/dialPlan';
+import { canonicalNumber } from '../lib/phoneNumber';
 
 // Overlap window so a record that lands just after a poll isn't missed by
 // the next one starting exactly where the last left off.
@@ -17,11 +18,11 @@ async function pollOnce(): Promise<void> {
   const to = new Date();
 
   const entries = await fetchCdr(from, to);
-  const whitelist = new Set([...allowedNumbers.listNumbers(), EMERGENCY_NUMBER]);
+  const whitelist = new Set([...allowedNumbers.listNumbers(), EMERGENCY_NUMBER].map(canonicalNumber));
 
   const withAllowedFlag = entries.map((entry) => ({
     ...entry,
-    wasAllowed: whitelist.has(entry.otherNumber),
+    wasAllowed: whitelist.has(canonicalNumber(entry.otherNumber)),
   }));
 
   callLog.upsertMany(withAllowedFlag);
