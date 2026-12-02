@@ -10,7 +10,7 @@ import { scheduleRouter } from './routes/schedule.routes';
 import { provisioningRouter } from './routes/provisioning.routes';
 import { healthzRouter } from './routes/healthz';
 import { startCdrPoller } from './jobs/cdrPoller';
-import { recoverPendingSyncOnBoot } from './sync/orchestrator';
+import { startReconciler } from './sync/orchestrator';
 import { startScheduleWatcher } from './schedule/watcher';
 import { startApiAccessChecker } from './jobs/apiAccessChecker';
 
@@ -33,7 +33,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 app.listen(config.port, () => {
   console.log(`callgate listening on :${config.port}`);
-  recoverPendingSyncOnBoot();
+  startReconciler();
   startApiAccessChecker();
   startCdrPoller();
   startScheduleWatcher();

@@ -8,8 +8,38 @@ import { currentTimeInZone } from '../schedule/clock';
 import { hashNumbers } from '../lib/hashNumbers';
 import { sendResyncNotify } from '../ht801/resync';
 import { triggerReboot } from '../ht801/reboot';
+import { nextRetryDelayMs } from './backoff';
+
+/**
+ * Background reconciler. The local database is the source of truth; this
+ * makes voip.ms and the HT801 match it, and keeps retrying until they do.
+ *
+ * - The HT801 half is local (the device pulls its dial plan from this app),
+ *   so it never waits on voip.ms.
+ * - The voip.ms half is idempotent (diff remote rules against local, fix the
+ *   difference), so it is safe to run as often as we like: after edits, on a
+ *   timer to catch drift, on boot, and on a backoff after any failure.
+ */
+
+const RECONCILE_INTERVAL_MS = 15 * 60 * 1000;
+const BOOT_DELAY_MS = 5_000;
+
+export interface VoipmsSyncInfo {
+  lastSuccessAt: string | null;
+  lastError: string | null;
+  consecutiveFailures: number;
+  nextRetryAt: string | null;
+}
 
 let debounceTimer: NodeJS.Timeout | null = null;
+let retryTimer: NodeJS.Timeout | null = null;
+let running: Promise<void> | null = null;
+let rerunRequested = false;
+let voipms: VoipmsSyncInfo = { lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null };
+
+export function getVoipmsSyncInfo(): VoipmsSyncInfo {
+  return { ...voipms };
+}
 
 /** Call after any add/edit/delete of allowed_numbers, or a schedule transition. */
 export function requestSync(): void {
@@ -17,58 +47,101 @@ export function requestSync(): void {
   if (debounceTimer) clearTimeout(debounceTimer);
   debounceTimer = setTimeout(() => {
     debounceTimer = null;
-    applyPendingChanges().catch((err) => {
-      syncState.setStatus('error', (err as Error).message);
-    });
+    void reconcile();
   }, config.sync.applyDebounceMs);
 }
 
-/** Bypasses the debounce wait; used by the "Sync now" button and startup recovery. */
+/** Bypasses the debounce wait; used by the "Sync now" button. */
 export async function syncImmediately(): Promise<void> {
   if (debounceTimer) {
     clearTimeout(debounceTimer);
     debounceTimer = null;
   }
-  await applyPendingChanges();
+  await reconcile();
+  if (voipms.lastError) throw new Error(voipms.lastError);
 }
 
-async function applyPendingChanges(): Promise<void> {
+/** Single-flight: a request during a pass queues exactly one more pass. */
+function reconcile(): Promise<void> {
+  if (running) {
+    rerunRequested = true;
+    return running;
+  }
+  running = (async () => {
+    try {
+      do {
+        rerunRequested = false;
+        await reconcileOnce();
+      } while (rerunRequested);
+    } finally {
+      running = null;
+    }
+  })();
+  return running;
+}
+
+async function reconcileOnce(): Promise<void> {
   syncState.setStatus('applying');
 
   const allNumbers = allowedNumbers.listAll();
   const settings = schedule.get();
   const nowHHMM = currentTimeInZone(config.displayTimezone);
-
   const effectiveIncoming = computeEffectiveNumbers('incoming', settings, allNumbers, nowHHMM);
   const effectiveOutgoing = computeEffectiveNumbers('outgoing', settings, allNumbers, nowHHMM);
 
-  // voip.ms CallerID Filtering sync is cheap (no device disruption) - do it
-  // every pass.
-  const result = await callerIdFiltering.syncFilters(effectiveIncoming);
-  if (result.failed.length > 0) {
-    throw new Error(
-      `voip.ms CallerID Filtering sync had failures: ${result.failed.map((f) => `${f.number}: ${f.error}`).join('; ')}`
-    );
+  // HT801 first: local, fast, and independent of voip.ms. Only nudge the
+  // device when the outgoing set actually changed, since applying a new
+  // dial plan restarts the phone line.
+  let ht801Error: string | null = null;
+  try {
+    const newHash = hashNumbers(effectiveOutgoing);
+    if (newHash !== syncState.get().last_applied_numbers_hash) {
+      await sendResyncNotify();
+      await triggerReboot();
+      syncState.markApplied(newHash);
+    }
+  } catch (err) {
+    ht801Error = `HT801: ${(err as Error).message}`;
   }
 
-  // The HT801 touch reboots the phone line, so only do it if the set of
-  // outgoing-allowed numbers actually changed since the last successful
-  // apply (whether from an edit or a schedule window opening/closing).
-  const newHash = hashNumbers(effectiveOutgoing);
-  const state = syncState.get();
-  if (newHash !== state.last_applied_numbers_hash) {
-    await sendResyncNotify();
-    await triggerReboot();
-    syncState.markApplied(newHash);
+  let voipmsError: string | null = null;
+  try {
+    const result = await callerIdFiltering.syncFilters(effectiveIncoming);
+    if (result.failed.length > 0) {
+      throw new Error(result.failed.map((f) => `${f.number}: ${f.error}`).join('; '));
+    }
+    voipms = { lastSuccessAt: new Date().toISOString(), lastError: null, consecutiveFailures: 0, nextRetryAt: null };
+    if (retryTimer) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
+  } catch (err) {
+    voipmsError = `voip.ms: ${(err as Error).message}`;
+    scheduleRetry(voipmsError);
   }
 
-  syncState.setStatus('idle');
+  const errors = [ht801Error, voipmsError].filter(Boolean) as string[];
+  syncState.setStatus(errors.length ? 'error' : 'idle', errors.length ? errors.join(' | ') : null);
 }
 
-/** Called once at startup: resumes a sync that was interrupted by a restart. */
-export function recoverPendingSyncOnBoot(): void {
-  const state = syncState.get();
-  if (state.last_sync_status === 'pending' || state.last_sync_status === 'applying') {
-    requestSync();
-  }
+function scheduleRetry(error: string): void {
+  const failures = voipms.consecutiveFailures + 1;
+  const delay = nextRetryDelayMs(failures);
+  voipms = {
+    ...voipms,
+    lastError: error,
+    consecutiveFailures: failures,
+    nextRetryAt: new Date(Date.now() + delay).toISOString(),
+  };
+  if (retryTimer) clearTimeout(retryTimer);
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    void reconcile();
+  }, delay);
+}
+
+/** Called once at startup: reconcile now, then periodically forever. */
+export function startReconciler(): void {
+  setTimeout(() => void reconcile(), BOOT_DELAY_MS);
+  setInterval(() => void reconcile(), RECONCILE_INTERVAL_MS);
 }

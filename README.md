@@ -16,10 +16,15 @@ the editable list.
   only dials numbers that match the plan — anything else is rejected by the
   ATA itself, with no dependency on this app being online at the moment of
   the call.
-- Every edit queues a debounced sync (default 30s) so rapid edits don't
-  each reboot the phone line. The voip.ms half applies on every sync pass;
-  the HT801 is only touched (and therefore only reboots) if the actual set
-  of numbers changed since the last successful apply.
+- **callgate's own SQLite database is the source of truth.** Edits save
+  locally and return immediately; a background reconciler then makes
+  voip.ms and the HT801 match. It runs after edits (debounced, default 30s,
+  so rapid edits don't each restart the phone line), every 15 minutes to
+  catch drift, and on boot. If voip.ms fails (it is often slow, and
+  sometimes down), it retries on its own with backoff (1, 2, 5, 10, then
+  every 15 minutes) until it succeeds. The HT801 half is local and never
+  waits on voip.ms, and the device is only nudged when the outgoing set
+  actually changed.
 - **Active hours** (optional, one daily window each for incoming/outgoing):
   outside the window, only numbers flagged "always allowed" still work; 911
   is never affected by this. A per-minute watcher

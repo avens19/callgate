@@ -17,10 +17,14 @@ const outgoingEnd = document.getElementById('outgoing-end');
 
 const STATUS_TEXT = {
   idle: 'Up to date',
-  pending: 'Changes queued, applying shortly…',
-  applying: 'Applying changes — phone will briefly restart…',
-  error: 'Sync failed',
+  pending: 'Saved. Sending to voip.ms and the phone shortly…',
+  applying: 'Syncing…',
+  error: 'Saved here, but not everywhere yet',
 };
+
+function formatTime(iso) {
+  return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
 
 async function api(path, options) {
   const res = await fetch(path, {
@@ -50,8 +54,10 @@ async function refreshStatus() {
   const status = await api('/api/status');
   statusBanner.className = `status status-${status.last_sync_status}`;
   let text = STATUS_TEXT[status.last_sync_status] || status.last_sync_status;
-  if (status.last_sync_status === 'error' && status.last_sync_error) {
-    text += `: ${status.last_sync_error}`;
+  if (status.last_sync_status === 'error') {
+    const retry = status.voipms_sync && status.voipms_sync.nextRetryAt;
+    if (retry) text += `. Retrying automatically at ${formatTime(retry)}`;
+    if (status.last_sync_error) text += ` (${status.last_sync_error})`;
   }
   statusBanner.textContent = text;
   renderIpBanner(status.voipms_api_access);
