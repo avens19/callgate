@@ -70,7 +70,7 @@ function renderIpBanner(access) {
   }
   const ip = access.publicIp
     ? `<strong>${escapeHtml(access.publicIp)}</strong>`
-    : 'this server's public IP (still looking it up)';
+    : "this server's public IP (still looking it up)";
   const changed = access.lastOkIp && access.publicIp && access.lastOkIp !== access.publicIp
     ? ` It changed from ${escapeHtml(access.lastOkIp)}.`
     : '';
