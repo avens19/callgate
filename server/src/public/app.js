@@ -1,5 +1,6 @@
 const statusBanner = document.getElementById('status-banner');
 const ipBanner = document.getElementById('ip-banner');
+const deviceBanner = document.getElementById('device-banner');
 const numbersBody = document.querySelector('#numbers-table tbody');
 const callLogBody = document.querySelector('#call-log-table tbody');
 const addForm = document.getElementById('add-form');
@@ -19,6 +20,7 @@ const STATUS_TEXT = {
   idle: 'Up to date',
   pending: 'Saved. Sending to voip.ms and the phone shortly…',
   applying: 'Syncing…',
+  waiting_for_device: 'Saved. Outgoing changes will reach the phone when the HT801 is back online',
   error: 'Saved here, but not everywhere yet',
 };
 
@@ -61,6 +63,21 @@ async function refreshStatus() {
   }
   statusBanner.textContent = text;
   renderIpBanner(status.voipms_api_access);
+  renderDeviceBanner(status.device);
+}
+
+function renderDeviceBanner(device) {
+  if (!device || device.status !== 'offline') {
+    deviceBanner.hidden = true;
+    return;
+  }
+  const since = device.since ? ` since ${escapeHtml(new Date(device.since).toLocaleString())}` : '';
+  deviceBanner.innerHTML =
+    `<strong>The phone adapter (HT801) is offline${since}.</strong> ` +
+    `It isn't answering on the home network, so the phone can't make or receive calls. ` +
+    `Check that it's plugged in to power and the network. ` +
+    `Whitelist changes are saved and it picks them up automatically when it starts back up.`;
+  deviceBanner.hidden = false;
 }
 
 function renderIpBanner(access) {

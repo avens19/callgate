@@ -6,6 +6,8 @@ import { computeEffectiveNumbers } from '../schedule/effectiveNumbers';
 import { currentTimeInZone } from '../schedule/clock';
 import { buildProvisioningXml } from '../ht801/provisioning';
 import { isIpInCidr } from '../lib/cidr';
+import { dialPlanHash } from '../ht801/dialPlan';
+import { noteDeviceFetchedConfig } from '../sync/orchestrator';
 
 export const provisioningRouter = Router();
 
@@ -28,10 +30,15 @@ provisioningRouter.use((req, res, next) => {
 // Computed fresh from the current whitelist + schedule on every pull, so a
 // periodic device poll always reflects "now" even without an app-triggered
 // resync.
-provisioningRouter.get(/^\/cfg.*$/, (_req, res) => {
+provisioningRouter.get(/^\/cfg.*$/, (req, res) => {
   const settings = schedule.get();
   const nowHHMM = currentTimeInZone(config.displayTimezone);
   const effectiveOutgoing = computeEffectiveNumbers('outgoing', settings, allowedNumbers.listAll(), nowHHMM);
   const xml = buildProvisioningXml(effectiveOutgoing);
   res.type('application/xml').send(xml);
+  // Only the device's own fetch counts as "applied"; someone curling this
+  // from elsewhere on the LAN must not mark a pending change as done.
+  if (clientIp(req) === config.ht801.ip) {
+    noteDeviceFetchedConfig(dialPlanHash(effectiveOutgoing));
+  }
 });

@@ -5,11 +5,12 @@ import * as schedule from '../schedule/schedule.repo';
 import * as callerIdFiltering from '../voipms/callerIdFiltering';
 import { computeEffectiveNumbers } from '../schedule/effectiveNumbers';
 import { currentTimeInZone } from '../schedule/clock';
-import { hashNumbers } from '../lib/hashNumbers';
 import { sendResyncNotify } from '../ht801/resync';
 import { triggerReboot } from '../ht801/reboot';
+import { getDeviceStatus, isReadyForReboot } from '../ht801/deviceStatus';
+import { checkDevice } from '../ht801/deviceProbe';
 import { nextRetryDelayMs } from './backoff';
-import { buildDialPlan } from '../ht801/dialPlan';
+import { dialPlanHash } from '../ht801/dialPlan';
 import { canonicalNumber } from '../lib/phoneNumber';
 
 /**
@@ -93,19 +94,28 @@ async function reconcileOnce(): Promise<void> {
 
   // HT801 first: local, fast, and independent of voip.ms. Only nudge the
   // device when the outgoing set actually changed, since applying a new
-  // dial plan restarts the phone line.
+  // dial plan restarts the phone line. If the device is unplugged, the
+  // change waits: it pulls the current plan itself when it boots, and the
+  // provisioning route marks it applied then, so no follow-up reboot.
   let ht801Error: string | null = null;
-  try {
-    // Hash the dial plan itself, so a change in how numbers are rendered
-    // (not just which numbers) also gets pushed to the device.
-    const newHash = hashNumbers([buildDialPlan(effectiveOutgoing)]);
-    if (newHash !== syncState.get().last_applied_numbers_hash) {
-      await sendResyncNotify();
-      await triggerReboot();
-      syncState.markApplied(newHash);
+  let waitingForDevice = false;
+  const newHash = dialPlanHash(effectiveOutgoing);
+  if (newHash !== syncState.get().last_applied_numbers_hash) {
+    if (!isReadyForReboot(getDeviceStatus())) {
+      waitingForDevice = true;
+    } else {
+      try {
+        await sendResyncNotify();
+        await triggerReboot();
+        syncState.markApplied(newHash);
+      } catch (err) {
+        // Distinguish "unplugged" (expected, just wait) from a real failure
+        // such as a wrong admin password.
+        const device = await checkDevice();
+        if (device.status === 'offline') waitingForDevice = true;
+        else ht801Error = `HT801: ${(err as Error).message}`;
+      }
     }
-  } catch (err) {
-    ht801Error = `HT801: ${(err as Error).message}`;
   }
 
   let voipmsError: string | null = null;
@@ -129,7 +139,20 @@ async function reconcileOnce(): Promise<void> {
   }
 
   const errors = [ht801Error, voipmsError].filter(Boolean) as string[];
-  syncState.setStatus(errors.length ? 'error' : 'idle', errors.length ? errors.join(' | ') : null);
+  if (errors.length) syncState.setStatus('error', errors.join(' | '));
+  else if (waitingForDevice) syncState.setStatus('waiting_for_device');
+  else syncState.setStatus('idle');
+}
+
+/**
+ * Called when the HT801 itself downloads its config. Whatever it just got is
+ * what it will run (it applies config on fetch), so record that as applied
+ * and re-run a pass to clear any "waiting for device" status.
+ */
+export function noteDeviceFetchedConfig(servedHash: string): void {
+  if (servedHash === syncState.get().last_applied_numbers_hash) return;
+  syncState.markApplied(servedHash);
+  void reconcile();
 }
 
 function scheduleRetry(error: string): void {

@@ -1,4 +1,5 @@
 import { numberVariants } from '../lib/phoneNumber';
+import { hashNumbers } from '../lib/hashNumbers';
 
 // Hardcoded, never DB-sourced, never user-editable: a kids' phone must
 // always be able to dial 911 regardless of what's in the editable list.
@@ -14,4 +15,13 @@ export function buildDialPlan(allowedNumbers: string[]): string {
   const normalized = allowedNumbers.flatMap(numberVariants).filter(Boolean);
   const entries = [...new Set([...normalized, EMERGENCY_NUMBER])];
   return `{${entries.join(' | ')}}`;
+}
+
+/**
+ * Fingerprint of the dial plan as the device would receive it. Hashing the
+ * rendered plan (not just the numbers) means a change in how numbers are
+ * rendered also counts as a change that needs applying.
+ */
+export function dialPlanHash(allowedNumbers: string[]): string {
+  return hashNumbers([buildDialPlan(allowedNumbers)]);
 }

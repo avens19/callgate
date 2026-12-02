@@ -105,6 +105,16 @@ outcome. While voip.ms is rejecting the server, the UI shows a red banner
 with the current public IP to whitelist. Rules already applied on voip.ms
 and the HT801 keep enforcing in the meantime.
 
+## HT801 offline handling
+
+callgate opens a TCP connection to the HT801's web port every minute
+(`ht801/deviceProbe.ts`). While it's unreachable the UI shows an "offline"
+banner, and outgoing-whitelist changes wait (status "waiting for device")
+instead of erroring. The device pulls the current dial plan itself when it
+boots; that fetch, when it comes from `HT801_IP`, marks the plan applied, so
+callgate doesn't reboot it a second time. A device that just came back is
+left alone for 2 minutes so a reboot can't cut into its own boot-time fetch.
+
 ## Environment variables
 
 See `server/.env.example` for the full list. Secrets go in the homelab's

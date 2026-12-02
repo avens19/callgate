@@ -1,6 +1,6 @@
 import { db } from './connection';
 
-export type SyncStatus = 'idle' | 'pending' | 'applying' | 'error';
+export type SyncStatus = 'idle' | 'pending' | 'applying' | 'waiting_for_device' | 'error';
 
 export interface SyncState {
   id: 1;

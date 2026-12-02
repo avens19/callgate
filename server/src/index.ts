@@ -13,6 +13,7 @@ import { startCdrPoller } from './jobs/cdrPoller';
 import { startReconciler } from './sync/orchestrator';
 import { startScheduleWatcher } from './schedule/watcher';
 import { startApiAccessChecker } from './jobs/apiAccessChecker';
+import { startDeviceMonitor } from './ht801/deviceProbe';
 
 const app = express();
 // Caddy is the only hop in front of this container and appends the real
@@ -33,6 +34,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 app.listen(config.port, () => {
   console.log(`callgate listening on :${config.port}`);
+  startDeviceMonitor();
   startReconciler();
   startApiAccessChecker();
   startCdrPoller();
