@@ -13,7 +13,8 @@ const BASE_URL = 'https://voip.ms/api/v1/rest.php';
 export async function request<T extends VoipMsResponse>(
   method: string,
   params: Record<string, string> = {},
-  timeoutMs = 15000
+  // voip.ms routinely takes 15-35s to answer authenticated calls.
+  timeoutMs = 60000
 ): Promise<T> {
   const url = new URL(BASE_URL);
   url.searchParams.set('api_username', config.voipms.apiUsername);

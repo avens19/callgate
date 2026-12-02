@@ -18,6 +18,8 @@ export interface CallerIdFilteringEntry {
 }
 
 export interface CdrEntry {
+  uniqueid?: string;
+  seconds?: string;
   date?: string;
   callerid?: string;
   destination?: string;
