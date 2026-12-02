@@ -1,4 +1,5 @@
 const statusBanner = document.getElementById('status-banner');
+const ipBanner = document.getElementById('ip-banner');
 const numbersBody = document.querySelector('#numbers-table tbody');
 const callLogBody = document.querySelector('#call-log-table tbody');
 const addForm = document.getElementById('add-form');
@@ -53,6 +54,28 @@ async function refreshStatus() {
     text += `: ${status.last_sync_error}`;
   }
   statusBanner.textContent = text;
+  renderIpBanner(status.voipms_api_access);
+}
+
+function renderIpBanner(access) {
+  if (!access || access.status !== 'ip_not_enabled') {
+    ipBanner.hidden = true;
+    return;
+  }
+  const ip = access.publicIp
+    ? `<strong>${escapeHtml(access.publicIp)}</strong>`
+    : 'this server's public IP (still looking it up)';
+  const changed = access.lastOkIp && access.publicIp && access.lastOkIp !== access.publicIp
+    ? ` It changed from ${escapeHtml(access.lastOkIp)}.`
+    : '';
+  const since = access.since ? ` Since ${escapeHtml(new Date(access.since).toLocaleString())}.` : '';
+  ipBanner.innerHTML =
+    `<strong>voip.ms is rejecting this server's API calls.</strong> ` +
+    `It's calling from ${ip}, which isn't on the voip.ms API whitelist.${changed}${since} ` +
+    `Add it in the voip.ms portal under Main Menu → SOAP &amp; REST/JSON API. ` +
+    `Until then, whitelist edits won't reach voip.ms and the call log won't update. ` +
+    `Rules already applied keep working.`;
+  ipBanner.hidden = false;
 }
 
 async function refreshNumbers() {

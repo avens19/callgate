@@ -86,7 +86,17 @@ real account/device. Do these in order:
 
 If this app or its sync ever misbehaves, voip.ms routing can be restored by
 hand in under a minute: **Portal → DIDs → [the number] → Routing → set back
-to `<fill in the DID's routing value here before step 4 above>`.**
+to `account:575931` (the main account; recorded 2026-12-02, before cutover).**
+
+## voip.ms API whitelist banner
+
+voip.ms only accepts API calls from whitelisted IPs. If the homelab's public
+IP changes, every API call starts failing with `ip_not_enabled` (after a
+20-40s stall). A checker (`jobs/apiAccessChecker.ts`) runs `getIP` +
+`getBalance` every 5 minutes, and every other API call also reports its
+outcome. While voip.ms is rejecting the server, the UI shows a red banner
+with the current public IP to whitelist. Rules already applied on voip.ms
+and the HT801 keep enforcing in the meantime.
 
 ## Environment variables
 

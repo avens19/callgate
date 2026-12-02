@@ -1,5 +1,6 @@
 import { config } from '../config';
 import type { VoipMsResponse } from './types';
+import { noteApiResult } from './apiAccess';
 
 export class VoipMsApiError extends Error {
   constructor(public readonly status: string, public readonly method: string) {
@@ -11,7 +12,8 @@ const BASE_URL = 'https://voip.ms/api/v1/rest.php';
 
 export async function request<T extends VoipMsResponse>(
   method: string,
-  params: Record<string, string> = {}
+  params: Record<string, string> = {},
+  timeoutMs = 15000
 ): Promise<T> {
   const url = new URL(BASE_URL);
   url.searchParams.set('api_username', config.voipms.apiUsername);
@@ -22,11 +24,12 @@ export async function request<T extends VoipMsResponse>(
     url.searchParams.set(key, value);
   }
 
-  const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+  const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
   if (!res.ok) {
     throw new Error(`voip.ms HTTP error calling ${method}: ${res.status}`);
   }
   const body = (await res.json()) as T;
+  noteApiResult(method, body.status);
   if (body.status !== 'success') {
     throw new VoipMsApiError(body.status, method);
   }
