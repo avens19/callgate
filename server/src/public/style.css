@@ -111,4 +111,10 @@ button {
   body.printing-contacts > #print-contacts { display: block; }
   #print-contacts th, #print-contacts td { border-bottom: 1px solid #000; }
   #print-contacts tr.always-allowed { font-weight: bold; }
+  #print-contacts .print-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  #print-contacts .print-emergency { margin: 0; font-size: 1.5rem; font-weight: bold; }
 }
