@@ -101,3 +101,13 @@ button {
 .not-allowed {
   color: #721c24;
 }
+
+/* Printable contact list: hidden on screen. While printing-contacts is set on
+   <body>, it is the only thing printed. */
+#print-contacts { display: none; }
+
+@media print {
+  body.printing-contacts > * { display: none; }
+  body.printing-contacts > #print-contacts { display: block; }
+  #print-contacts th, #print-contacts td { border-bottom: 1px solid #000; }
+}

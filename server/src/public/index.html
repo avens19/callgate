@@ -51,6 +51,7 @@
         <button type="submit">Add</button>
       </form>
       <button id="sync-now-btn" type="button">Sync now</button>
+      <button id="print-contacts-btn" type="button">Print contacts</button>
     </section>
 
     <section>
@@ -63,6 +64,16 @@
       </table>
     </section>
   </main>
+
+  <section id="print-contacts" aria-hidden="true">
+    <h1>Contacts</h1>
+    <table>
+      <thead>
+        <tr><th>Name</th><th>Number</th><th>Always allowed</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </section>
 
   <script src="/app.js"></script>
 </body>

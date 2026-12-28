@@ -8,6 +8,8 @@ const addLabel = document.getElementById('add-label');
 const addNumber = document.getElementById('add-number');
 const addAlwaysAllowed = document.getElementById('add-always-allowed');
 const syncNowBtn = document.getElementById('sync-now-btn');
+const printContactsBtn = document.getElementById('print-contacts-btn');
+const printContactsBody = document.querySelector('#print-contacts tbody');
 const scheduleForm = document.getElementById('schedule-form');
 const incomingEnabled = document.getElementById('incoming-enabled');
 const incomingStart = document.getElementById('incoming-start');
@@ -256,6 +258,30 @@ syncNowBtn.addEventListener('click', async () => {
     syncNowBtn.disabled = false;
     await refreshStatus();
   }
+});
+
+printContactsBtn.addEventListener('click', async () => {
+  try {
+    const numbers = await api('/api/numbers');
+    printContactsBody.innerHTML = '';
+    for (const n of numbers) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${n.label ? escapeHtml(n.label) : ''}</td>
+        <td>${escapeHtml(formatNumber(n.number))}</td>
+        <td>${n.always_allowed ? 'Yes' : 'No'}</td>
+      `;
+      printContactsBody.appendChild(tr);
+    }
+    document.body.classList.add('printing-contacts');
+    window.print();
+  } catch (err) {
+    alert(err.message);
+  }
+});
+
+window.addEventListener('afterprint', () => {
+  document.body.classList.remove('printing-contacts');
 });
 
 let scheduleLoaded = false;
