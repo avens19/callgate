@@ -263,13 +263,16 @@ syncNowBtn.addEventListener('click', async () => {
 printContactsBtn.addEventListener('click', async () => {
   try {
     const numbers = await api('/api/numbers');
+    // "Always allowed" numbers first, in bold; the API's name order is kept
+    // within each group (Array.prototype.sort is stable).
+    numbers.sort((a, b) => b.always_allowed - a.always_allowed);
     printContactsBody.innerHTML = '';
     for (const n of numbers) {
       const tr = document.createElement('tr');
+      if (n.always_allowed) tr.className = 'always-allowed';
       tr.innerHTML = `
         <td>${n.label ? escapeHtml(n.label) : ''}</td>
         <td>${escapeHtml(formatNumber(n.number))}</td>
-        <td>${n.always_allowed ? 'Yes' : 'No'}</td>
       `;
       printContactsBody.appendChild(tr);
     }

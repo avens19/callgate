@@ -110,4 +110,5 @@ button {
   body.printing-contacts > * { display: none; }
   body.printing-contacts > #print-contacts { display: block; }
   #print-contacts th, #print-contacts td { border-bottom: 1px solid #000; }
+  #print-contacts tr.always-allowed { font-weight: bold; }
 }
