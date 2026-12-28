@@ -52,6 +52,19 @@ function formatNumber(n) {
   return n;
 }
 
+// Label lookup for the call log, keyed by matchKey(number). Rebuilt on every
+// refreshNumbers() so renames and removals show up on the next poll.
+let contactsByKey = new Map();
+
+// Reduce a number to a comparable key: CDR caller IDs can arrive as
+// `"Name" <5145551234>` or with a leading 1, while saved numbers are bare
+// digits, so compare on the digits alone and drop the NANP country code.
+function matchKey(n) {
+  const bracketed = /<([^>]*)>/.exec(n);
+  const digits = (bracketed ? bracketed[1] : n).replace(/[^0-9]/g, '');
+  return digits.length === 11 && digits.startsWith('1') ? digits.slice(1) : digits;
+}
+
 async function refreshStatus() {
   const status = await api('/api/status');
   statusBanner.className = `status status-${status.last_sync_status}`;
@@ -103,6 +116,9 @@ function renderIpBanner(access) {
 
 async function refreshNumbers() {
   const numbers = await api('/api/numbers');
+  contactsByKey = new Map(
+    numbers.filter((n) => n.label).map((n) => [matchKey(n.number), n.label])
+  );
   numbersBody.innerHTML = '';
   for (const n of numbers) {
     const tr = document.createElement('tr');
@@ -139,10 +155,15 @@ async function refreshCallLog() {
     const when = new Date(row.started_at).toLocaleString();
     const duration = row.duration_seconds != null ? `${row.duration_seconds}s` : '—';
     const allowedCell = row.was_allowed ? 'Yes' : '<span class="not-allowed">No</span>';
+    const formatted = escapeHtml(formatNumber(row.other_number));
+    const contact = contactsByKey.get(matchKey(row.other_number));
+    const numberCell = contact
+      ? `${escapeHtml(contact)} <span class="hint">${formatted}</span>`
+      : formatted;
     tr.innerHTML = `
       <td>${when}</td>
       <td>${row.direction}</td>
-      <td>${formatNumber(row.other_number)}</td>
+      <td>${numberCell}</td>
       <td>${duration}</td>
       <td>${allowedCell}</td>
     `;
@@ -240,7 +261,8 @@ syncNowBtn.addEventListener('click', async () => {
 let scheduleLoaded = false;
 
 async function refreshAll() {
-  const tasks = [refreshStatus(), refreshNumbers(), refreshCallLog()];
+  // The call log resolves contact names from the numbers list, so load it first.
+  const tasks = [refreshStatus(), refreshNumbers().then(refreshCallLog)];
   // Only load schedule once: re-overwriting the form on every poll would
   // clobber in-progress edits before the user hits Save.
   if (!scheduleLoaded) {
